@@ -140,6 +140,7 @@ const actionTypes = [
   "move",
   "delete",
   "read",
+  "readlink",
   "write",
   "append",
   "backup",
@@ -423,13 +424,16 @@ const domainConstants = [
   "dir",
   "file",
   "folder",
+  "symlink",
+  "temp",
   "any",
   "running",
   "current",
   "all",
   "exists",
   "locally",
-  "attached"
+  "attached",
+  "sudo"
 ];
 
 const builtinTypes = [
@@ -486,7 +490,7 @@ const builtinPhrases = [
   "dns_validate"
 ];
 
-const builtinFunctions = ["now", "pwd", "hostname", "env", "secret", "current"];
+const builtinFunctions = ["now", "pwd", "hostname", "arch", "env", "secret", "current"];
 const transformFunctions = [
   "concat",
   "split",
