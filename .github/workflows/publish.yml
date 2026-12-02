@@ -1,0 +1,84 @@
+name: Publish
+
+# The filename must stay publish.yml: both trusted publishing registrations
+# (VS Code Marketplace and Open VSX) name it explicitly.
+on:
+  push:
+    tags: ["v*"]
+
+# A publish that has started is never cancelled mid-flight; a second tag would
+# otherwise leave one registry ahead of the other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to the Marketplaces
+    runs-on: ubuntu-latest
+    # Must match the environment pinned on the VS Code Marketplace trusted
+    # publishing policy.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # OIDC token exchanged for a short-lived publish token.
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Refuse to publish a tag that disagrees with the manifest, and compute
+      # the VSIX path once for the steps that follow.
+      - name: Check the tag against the manifest
+        id: release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$manifest" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${manifest}"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "vsix=dist/drun-language-support-${version}.vsix" >> "$GITHUB_OUTPUT"
+
+      - name: Set up xdrun
+        uses: phillarmonic/setup-drun@v2
+        with:
+          version: v2
+
+      - name: Run the CI pipeline
+        run: xdrun ci
+
+      # One artifact is built here and handed to both registries, so the
+      # Marketplace and Open VSX receive byte-identical packages.
+      - name: Build the VSIX
+        run: pnpm run package:vsix
+
+      - name: Publish to the VS Code Marketplace
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath "${{ steps.release.outputs.vsix }}"
+
+      - name: Publish to Open VSX
+        run: npx --yes ovsx@1 publish "${{ steps.release.outputs.vsix }}" --trusted-publishing
+
+      - name: Upload the VSIX
+        uses: actions/upload-artifact@v7
+        with:
+          name: drun-language-support-vsix
+          path: ${{ steps.release.outputs.vsix }}
+          if-no-files-found: error
