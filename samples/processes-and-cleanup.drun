@@ -1,0 +1,15 @@
+version: 2.0
+
+# Scratch work, symlinks, bounded commands, and per-line capture.
+
+task "processes" means "Exercise the process and cleanup statements":
+  create temp dir as $workspace
+  write "console.log('ok');" to file "{workspace}/app.js" with mode "0644"
+  create symlink "app.js" at "{workspace}/current.js"
+  readlink "{workspace}/current.js" as $linked
+  run "echo done" timeout "5s"
+  run "make install" attached with sudo
+  capture from shell "git branch" as list $branches
+
+  if path "{workspace}/current.js" is a symlink:
+    info "{$linked} on {arch}"

@@ -1,0 +1,51 @@
+name: CI
+
+# Pull request checks only. A draft is skipped until it is marked ready for
+# review, and every new commit after that runs the checks again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A newer commit supersedes the run of the commit it replaces, so only the
+# latest state of a pull request holds a runner.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, test, and build
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # Pinned to the version that wrote the lockfile; package.json carries no
+      # packageManager field to read it from.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up xdrun
+        uses: phillarmonic/setup-drun@v2
+        with:
+          version: v2
+
+      # The repository's own pipeline: lint, then the manifest checks and
+      # grammar tests, then the extension build.
+      - name: Run the CI pipeline
+        run: xdrun ci

@@ -23,7 +23,16 @@ try {
 
   mkdirSync(stageExtensionRoot, { recursive: true });
 
-  for (const entry of ["README.md", "CHANGELOG.md", "LICENSE", "images", "language-configuration.json", "dist", "syntaxes"]) {
+  // Only the compiled grammar ships; the .ts files beside it are build inputs.
+  for (const entry of [
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "images",
+    "language-configuration.json",
+    "dist",
+    path.join("syntaxes", "drun.tmLanguage.json")
+  ]) {
     cpSync(path.join(repoRoot, entry), path.join(stageExtensionRoot, entry), { recursive: true });
   }
 
@@ -31,7 +40,7 @@ try {
     ...pkg,
     files: [
       "dist/**",
-      "syntaxes/**",
+      "syntaxes/drun.tmLanguage.json",
       "images/**",
       "language-configuration.json",
       "README.md",
